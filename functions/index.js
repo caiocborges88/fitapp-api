@@ -24,7 +24,9 @@ async function useQuota(uid,kind,max){
 // Kept for a future validated import flow; the current API policy rejects AI requests before this callback.
 const generateWorkout=(text,options)=>require('./ai').createWorkoutGenerator(catalogue)(text,options);
 const {createRewardService}=require('./rewards');
+const {createAccountService}=require('./account');
 const reward=createRewardService(db,catalogue);
-const app=createApp({verifyToken:token=>getAuth().verifyIdToken(token),useQuota,generateWorkout,reward,
+const {deleteAccount}=createAccountService(db,getAuth());
+const app=createApp({verifyToken:token=>getAuth().verifyIdToken(token),useQuota,generateWorkout,reward,deleteAccount,
     coach:async()=>'Respeite seus limites, registre o que realizou e mantenha a consistência. Recuperar também faz parte do plano.'});
 exports.api=onRequest({timeoutSeconds:60,maxInstances:3,concurrency:20},app);

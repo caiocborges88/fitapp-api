@@ -1,4 +1,6 @@
 import {executionMetadata,referenceKey,validExecution} from './execution-contract.js';
+export const SUPPORTED_MODEL_VERSIONS = Object.freeze([1,2,3,4,5]);
+export const SUPPORTED_SCHEMA_VERSIONS = Object.freeze([1,2,3,4,5]);
 export const newId = () => crypto.randomUUID();
 export const blockEnabled=block=>!block.optional||block.enabled===true;
 export const setsForDisplay=ex=>Number(ex.sets)/(ex.sideMode==='alternating'?2:1);
@@ -7,6 +9,7 @@ export function blockMetadata(block){
     const result={};
     for(const key of ['id','modelId','roleId'])if(typeof block[key]==='string')result[key]=block[key];
     if(block.modelVersion!=null)result.modelVersion=block.modelVersion;
+    if(block.tier!=null)result.tier=Number(block.tier);
     if(block.restSeconds!=null)result.restSeconds=Number(block.restSeconds);
     if(block.optional===true){result.optional=true;result.enabled=block.enabled===true;}
     return result;
@@ -42,7 +45,7 @@ export function normalizeDictionary(entries) {
 export function normalizeRoutine(routine) {
     if (!Array.isArray(routine)) throw new Error('Rotina inválida.');
     for(const block of routine)if(block.modelVersion){
-        if(![1,2].includes(block.modelVersion))throw new Error('Esta versão de modelo não é reconhecida. Os dados salvos foram preservados.');
+        if(!SUPPORTED_MODEL_VERSIONS.includes(block.modelVersion))throw new Error('Esta versão de modelo não é reconhecida. Os dados salvos foram preservados.');
         if(!Number.isInteger(block.restSeconds)||block.restSeconds<15||block.restSeconds>600)throw new Error('Revise o descanso definido para cada bloco do modelo.');
         if(block.exercises?.some(ex=>typeof ex.target!=='string'||!ex.target.trim()))throw new Error('Revise as metas do modelo; nenhuma meta padrão foi acrescentada.');
     }

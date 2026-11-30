@@ -15,6 +15,8 @@ import {prepareSwap,recordVolume,executionHint,withExecution,classificationLabel
 import {roleCandidates} from './workout-models.js';
 import {confirmExecutionResources} from './model-controls.js';
 import {snapshotRoutine,encodeTrainingContext} from './training-tracking.js';
+import {showConfirm,showAlert} from './dialogs.js';
+import {hapticSuccess} from './native-bridge.js';
 'use strict';
 
 // 🌐 IMPORTAÇÕES MODULARES GLOBAIS (Devem estar sempre no topo)
@@ -225,7 +227,7 @@ async function exportStravaCard(historyIndex = -1) {
         modal.style.display = 'flex';
     }
 
-    function confirmSwap(bIndex, eIndex, newName) {
+    async function confirmSwap(bIndex, eIndex, newName) {
         if (state.isWorkoutActive && state.currentRoutine[bIndex].exercises[eIndex].setsData?.some(set => set.checked)) { showToast('Este exercício já tem séries registradas. Adicione o novo movimento separadamente para preservar os registros.'); return; }
         const candidate=window.dictionaryData.find(item=>item.name===newName);
         const exercise=state.currentRoutine[bIndex].exercises[eIndex];
@@ -235,7 +237,7 @@ async function exportStravaCard(historyIndex = -1) {
         if(state.currentRoutine[bIndex].type==='superset'&&state.currentRoutine[bIndex].exercises.some((other,i)=>i!==eIndex&&other.name===newName)){showToast('Use dois movimentos distintos no par.');return;}
         if(!availableInEnvironment(candidate,{...environmentOptions(),equipmentPolicy:state.currentRoutine[bIndex].equipmentPolicy})){showToast('Este movimento não atende aos recursos ou ao tipo de equipamento deste bloco.');return;}
         let next;try{next=prepareSwap(exercise,candidate);}catch(error){showToast(error.message);return;}
-        if(!confirmExecutionResources([{...state.currentRoutine[bIndex],exercises:[next]}]))return;
+        if(!await confirmExecutionResources([{...state.currentRoutine[bIndex],exercises:[next]}]))return;
         const previous=state.currentRoutine[bIndex].exercises[eIndex];
         state.currentRoutine[bIndex].exercises[eIndex]=next;
         if(!(state.isWorkoutActive?saveWorkoutState():persistDraft())){state.currentRoutine[bIndex].exercises[eIndex]=previous;return;}
@@ -281,7 +283,7 @@ async function exportStravaCard(historyIndex = -1) {
         if(state.isWorkoutActive){showToast('Conclua ou descarte a sessão atual antes de abrir outra ficha.');return;}
         const chosen=document.getElementById('mainMethodSelector')?.value;
         const saved=readJSON(safeGet('fitapp_campaign_data'),null);
-        if(/^[A-D]$/.test(type)&&saved&&((saved.schemaVersion!=null&&![1,2,3].includes(saved.schemaVersion))||(saved.modelVersion!=null&&![1,2].includes(saved.modelVersion)))){showToast('Este plano precisa de uma versão mais recente do aplicativo. Seus dados foram preservados.');return false;}
+        if(/^[A-D]$/.test(type)&&saved&&((saved.schemaVersion!=null&&![1,2,3,4,5].includes(saved.schemaVersion))||(saved.modelVersion!=null&&![1,2,3,4,5].includes(saved.modelVersion)))){showToast('Este plano precisa de uma versão mais recente do aplicativo. Seus dados foram preservados.');return false;}
         if(/^[A-C]$/.test(type)&&isWorkoutModel(chosen)&&!saved?.workouts?.[type]?.length){openForgeModal({fromPreferences:true});showToast('Revise e salve o ciclo completo antes de escolher o dia.');return;}
         if(!persistDraft())return;
         const tabTreino = document.getElementById('nav-treino');
@@ -318,6 +320,33 @@ async function exportStravaCard(historyIndex = -1) {
     let isCardioRunning = false;
 
     function startCardio() {showToast('Novas atividades de condicionamento foram retiradas. Seu histórico foi preservado.');}
+
+    function restoreLegacyCardioSession(restored) {
+        state.sessionId = restored.sessionId || newId();
+        state.currentWorkoutType = 'Cardio';
+        state.workoutStartTime = restored.workoutStartTime || Date.now();
+        state.isWorkoutActive = true;
+        isCardioRunning = false;
+        cardioElapsedSeconds = Number(restored.cardio?.elapsed) || 0;
+        cardioPausedTime = cardioElapsedSeconds;
+        const h = Math.floor(cardioElapsedSeconds / 3600).toString().padStart(2, '0');
+        const m = Math.floor((cardioElapsedSeconds % 3600) / 60).toString().padStart(2, '0');
+        const s = (cardioElapsedSeconds % 60).toString().padStart(2, '0');
+        const display = document.getElementById('cardioTimerDisplay');
+        if (display) display.textContent = `${h}:${m}:${s}`;
+        const cards = document.getElementById('workoutCards');
+        if (cards) cards.style.display = 'none';
+        const header = document.querySelector('.dashboard-header');
+        if (header) header.style.display = 'none';
+        const navBar = document.querySelector('nav');
+        if (navBar) navBar.style.display = 'none';
+        if (state.els.workoutPreview) state.els.workoutPreview.style.display = 'none';
+        if (state.els.workoutArea) state.els.workoutArea.style.display = 'none';
+        const cardioArea = document.getElementById('cardioArea');
+        if (cardioArea) cardioArea.style.display = 'block';
+        if (state.els.btnFinishArea) state.els.btnFinishArea.style.display = 'block';
+        saveWorkoutState();
+    }
 
     function toggleCardioTimer() {
         const btn = document.getElementById('btnToggleCardioTimer');
@@ -380,6 +409,7 @@ function saveWorkoutState() {
 
     function loadWorkout() {
         state.environmentProposal=null;
+        state.sessionFullTierSnapshot=null;
         state.blockRestOverrides={};state.activeRestBlockId=null;state.sessionOrigin=null;state.sessionPlanned=null;
         const style = state.els.styleSelector ? state.els.styleSelector.value : 'biset';
         const fixed=isWorkoutModel(document.getElementById('mainMethodSelector')?.value);
@@ -609,7 +639,7 @@ function saveWorkoutState() {
             clearInterval(cardioTimerInterval);
         } else {
             if (state.checkedSets === 0) {
-                showToast("⚠️ Comando Negado: Marque ao menos uma série para registrar combate.");
+                showToast("Marque ao menos uma série realizada antes de salvar.");
                 return; 
             }
         }
@@ -736,6 +766,7 @@ function saveWorkoutState() {
         if (showPack) {
             window.FitGamification.showPackModal(false);
         } else {
+            hapticSuccess();
             showToast('Registro salvo neste dispositivo.');
             switchTab('tab-evolucao', 'nav-evolucao'); 
         }
@@ -743,7 +774,7 @@ function saveWorkoutState() {
         // Disparo de Promoção de Patente (Atrasado para não conflitar com a tela final)
         if (state.isPromotionPending) {
             setTimeout(() => {
-                alert('Você atingiu um marco da campanha. Revise o plano com seu instrutor. Seu nível e seus exercícios foram preservados.');
+                showAlert({title:'Marco do ciclo atingido',message:'Você atingiu um marco do plano. Revise sua ficha quando quiser. Seu nível e seus exercícios foram preservados.'});
                 if(state.audioEnabled) speak('É hora de revisar o plano.');
             }, 1500);
             state.isPromotionPending = false;
@@ -769,8 +800,8 @@ function saveWorkoutState() {
 // ==========================================
 // ROTA DE FUGA: CANCELAMENTO DE TREINO
 // ==========================================
-window.abortarMissao = function() {
-    if (confirm('Descartar esta sessão sem salvar? Para guardar as séries realizadas, cancele e use Salvar treino parcial.')) {
+window.abortarMissao = async function() {
+    if (await showConfirm({title:'Descartar sessão',message:'Descartar esta sessão sem salvar? Para guardar as séries realizadas, cancele e use Salvar treino parcial.',confirmLabel:'Descartar sessão',danger:true})) {
         
         // 1. Desliga os Motores
         stopRestTimer();
@@ -824,9 +855,9 @@ window.abortarMissao = function() {
 // ==========================================
 // LOG OUT E DESTRUIÇÃO DE CACHE LOCAL
 // ==========================================
-window.encerrarSessao = function() {
+window.encerrarSessao = async function() {
     if(!persistDraft())return;
-    if (confirm('Sair da conta? Os registros e rascunhos locais serão preservados e separados por conta.')) {
+    if (await showConfirm({title:'Sair da conta',message:'Sair da conta? Os registros e rascunhos locais serão preservados e separados por conta.',confirmLabel:'Sair'})) {
         firebase.auth().signOut().then(() => {
             // Expurgo tático da memória
             window.FitStore.bindUser(null);
@@ -839,9 +870,9 @@ window.encerrarSessao = function() {
     }
 };
 
-    function saveCustomWorkout() {
+    async function saveCustomWorkout() {
         const savingCycle = state.editorContext?.kind === 'cycle';
-        if(!saveEditor())return;
+        if(!await saveEditor())return;
         if(savingCycle){cancelWorkoutPreview();switchTab('tab-treino','nav-treino');return;}
         if(state.filaDeTreinosIA?.length){
             state.currentWorkoutType='novo_customizado';carregarProximoTreinoIA();
@@ -850,7 +881,7 @@ window.encerrarSessao = function() {
         }
     }
 
-    function saveAndStartWorkout(){
+    async function saveAndStartWorkout(){
         const context=state.editorContext;
         if(!context||!['new','cycle'].includes(context.kind)||state.isWorkoutActive)return;
         const day=context.activeDay||context.days?.[0];
@@ -858,15 +889,15 @@ window.encerrarSessao = function() {
         const routine=context.kind==='cycle'?state.currentRoutine.filter(block=>block.day===day):state.currentRoutine;
         const issues=reviewRoutine(routine,window.dictionaryData,environmentOptions());
         if(issues.length){showToast(issues[0].message);document.getElementById('routineReview')?.scrollIntoView({block:'start'});return;}
-        if(!saveEditor())return;
+        if(!await saveEditor())return;
         const type=state.savedWorkoutType;
         if(!cancelWorkoutPreview())return;
         startWorkout(type);if(context.kind==='new')adjustRestTime(requestedRest);beginWorkoutExecution();
     }
 
-    function deleteCustomWorkout(id, event) {
+    async function deleteCustomWorkout(id, event) {
         event.stopPropagation(); 
-        if(!confirm('Atenção: Tem certeza que deseja excluir este template?')) return;
+        if(!await showConfirm({title:'Excluir ficha',message:'Tem certeza que deseja excluir esta ficha salva? Seu histórico de treinos será preservado.',confirmLabel:'Excluir',danger:true})) return;
         
         let savedCustoms = readJSON(safeGet('fitapp_custom_workouts'), []);
         const deleted = readJSON(safeGet('fitapp_deleted_templates'), []);
@@ -908,7 +939,7 @@ window.encerrarSessao = function() {
 
 
     async function deleteHistoryLog(docId) {
-        if (!confirm("Excluir este treino? Ele será apagado do radar e da nuvem.")) return;
+        if (!await showConfirm({title:'Excluir registro',message:'Excluir este treino do histórico neste dispositivo e na nuvem?',confirmLabel:'Excluir',danger:true})) return;
         
         try {
             document.getElementById('btnTabList').textContent = "Limpando...";
@@ -1139,12 +1170,7 @@ window.encerrarSessao = function() {
             if(restored.version&&![1,2,3,4,5].includes(restored.version)){showToast('Esta versão de sessão não é reconhecida. O registro salvo foi preservado.');return;}
             if (state.isWorkoutActive) return;
             if (restored.currentWorkoutType === 'Cardio') {
-                startCardio();
-                state.sessionId = restored.sessionId || newId();
-                state.workoutStartTime = restored.workoutStartTime;
-                cardioElapsedSeconds = restored.cardio?.elapsed || 0;
-                cardioPausedTime = cardioElapsedSeconds;
-                saveWorkoutState();
+                restoreLegacyCardioSession(restored);
                 showToast('Sessão aeróbica recuperada. Retome o relógio quando quiser.');
                 return;
             }
@@ -1204,24 +1230,13 @@ window.encerrarSessao = function() {
         updateEnvUI();
         updateCampaignDashboard();
         syncTacticalDictionary(); 
-
-        // 🛡️ ESCUDO ANTI-RECARREGAMENTO: Evita F5 ou fechar a aba por engano
-        window.addEventListener('beforeunload', (e) => {
-            if (state.isWorkoutActive) {
-                e.preventDefault();
-                e.returnValue = ''; // Exigido pelos navegadores modernos
-            }
-        });
-
-        // 🛡️ INTERCETOR DE GESTOS (SWIPE BACK): Impede o "deslizar para trás" do Android/iOS de fechar a PWA
-        
     } 
 
 // ==========================================
     // 🧬 A FORJA DE TREINOS (MOTOR FISIOLÓGICO)
     // ==========================================
 
-function lockCampaign() {
+async function lockCampaign() {
         const methodSelector = document.getElementById('mainMethodSelector');
         const profileSelector = document.getElementById('profileSelector');
         const levelSelector = document.getElementById('levelSelector');
@@ -1248,7 +1263,7 @@ function lockCampaign() {
             campaign.workouts = executeForgePlan(method, readJSON(safeGet('fitapp_blacklist'), []),
                 {environment:'academia', allEquipment:true}, campaign.workouts);
         } catch (error) { showToast(error.message); return; }
-        if(replace&&!confirm('Aplicar estas preferências cria um novo plano de modelos. O plano atual será substituído; fichas pessoais e histórico serão preservados. Continuar?')){
+        if(replace&&!await showConfirm({title:'Substituir plano atual',message:'Aplicar estas preferências cria um novo plano de modelos. O plano atual será substituído; fichas pessoais e histórico serão preservados. Continuar?',confirmLabel:'Aplicar'})){
             selectSavedMethod(methodSelector,currentMethod,saved);levelSelector.value=currentLevel;profileSelector.value=safeGet('fitapp_profile')||'hipertrofia';return;
         }
         try{commitWorkoutPlan(window.FitStore,campaign,{resetCount:replace});}
@@ -1271,7 +1286,7 @@ function lockCampaign() {
 // --- NOVO: FUNÇÕES DE TERRENO E CAMPANHA ---
     function toggleGlobalEnv() {
         if (state.isWorkoutActive) {
-            showToast("⚠️ Operação Negada: O cronômetro está rodando. Cancele o combate primeiro.");
+            showToast("Conclua ou descarte a sessão em andamento antes de mudar o ambiente.");
             return;
         }
 
@@ -1444,13 +1459,13 @@ function lockCampaign() {
         }
     }
 
-    function resetCampaign() {
-        if(confirm("ATENÇÃO: Deseja abortar a campanha atual? O mesociclo será zerado e você poderá forjar um novo plano.")) {
+    async function resetCampaign() {
+        if(await showConfirm({title:'Reiniciar plano atual',message:'Deseja encerrar o plano atual? O contador será zerado e você poderá escolher um novo modelo. Seu histórico será preservado.',confirmLabel:'Reiniciar plano',danger:true})) {
             safeSet('fitapp_campaign_data', '');
             safeSet('fitapp_campaign_count', 0);
             updateCampaignDashboard();
             saveCampaignToCloud();
-            showToast("Campanha abortada. O Cérebro Biomecânico foi liberado.");
+            showToast("Plano atual encerrado. Escolha um novo modelo quando quiser.");
         }
     }
 

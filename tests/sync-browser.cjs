@@ -88,12 +88,12 @@ const path=require('node:path');
   await a.evaluate(async()=>{
    const {executeForgePlan}=await import('/js/forge.js');
    const workouts=executeForgePlan('abc_sinergista',[],{environment:'academia',allEquipment:true});
-   const plan={id:'models-sync',schemaVersion:3,modelVersion:2,method:'abc_sinergista',level:'padrao',profile:'hipertrofia',workouts,revision:1,startDate:new Date().toISOString()};
+   const plan={id:'models-sync',schemaVersion:4,modelVersion:4,reviewIntervalDays:60,method:'abc_sinergista',level:'padrao',profile:'hipertrofia',workouts,revision:1,startDate:new Date().toISOString()};
    FitStore.setMany({fitapp_campaign_data:JSON.stringify(plan),fitapp_main_method:plan.method,fitapp_level:'padrao',fitapp_profile:'hipertrofia'});
    await(await import('/js/sync.js')).saveCampaignToCloud();
   });
   const modelCopy=await b.evaluate(async()=>{await(await import('/js/sync.js')).loadCampaignFromCloud();return JSON.parse(FitStore.get('fitapp_campaign_data'));});
-  assert.equal(modelCopy.id,'models-sync');assert.equal(modelCopy.modelVersion,2);assert.equal(modelCopy.workouts.A[0].restSeconds,120);
+  assert.equal(modelCopy.id,'models-sync');assert.equal(modelCopy.modelVersion,4);assert.equal(modelCopy.reviewIntervalDays,60);assert.equal(modelCopy.workouts.A[0].restSeconds,120);
   assert.equal(modelCopy.workouts.B.at(-1).exercises[0].sideMode,'alternating');
   assert.equal(modelCopy.workouts.A[0].exercises[0].execution.load,'dumbbells-total');
   // The immutable session context also survives real rules, another device and export.

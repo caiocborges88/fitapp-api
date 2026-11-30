@@ -24,7 +24,7 @@ const fake=require('./fixtures/firebase.cjs');
   assert.equal(await page.evaluate(()=>JSON.parse(FitStore.get('fitapp_resources_casa')).includes('dumbbells')),true);
   await page.click('#btnEnvToggle');await page.locator('[data-environment-resource="dumbbells"]').uncheck();await page.locator('#environmentDialog').getByRole('button',{name:'Concluir',exact:true}).click();
   assert.notDeepEqual(await names(),gym);
-  async function compatible(){return page.evaluate(async()=>{const {state}=await import('/js/state.js'),env=await import('/js/environment.js');return state.currentRoutine.flatMap(b=>b.exercises).every(ex=>!ex.needsReview&&env.availableInEnvironment(dictionaryData.find(d=>d.name===ex.name),env.environmentOptions()));});}
+  async function compatible(){return page.evaluate(async()=>{const {state}=await import('/js/state.js'),env=await import('/js/environment.js');return state.currentRoutine.flatMap(b=>b.exercises).every(ex=>!ex.needsReview&&env.availableInEnvironment(env.findMovement(dictionaryData,ex.name),env.environmentOptions()));});}
   assert.equal(await compatible(),true);assert.equal(await page.evaluate(()=>FitStore.get('fitapp_custom_workouts')),original);
   await page.evaluate(()=>FitApp.toggleGlobalEnv());assert.match(await page.locator('#envText').textContent(),/Parque/);assert.equal(await compatible(),true);
   assert.equal(await page.locator('[data-environment-resource="dumbbells"]').isVisible(),false);

@@ -1,4 +1,6 @@
 import {setupAppearance} from './appearance.js';
+import './dialogs.js';
+import {setupNativeBridge} from './native-bridge.js';
 import './data-controls.js';
 import './environment-controls.js';
 import {state} from './state.js';
@@ -44,6 +46,7 @@ function requestRefresh(){if(!scheduled){scheduled=true;requestAnimationFrame(re
 function setup(){
     setupMobileFlow();
     setupAppearance();
+    setupNativeBridge();
     globalThis.firebase.auth().onAuthStateChanged(requestRefresh);
     for(const event of ['fitapp:datachange','storage','online','offline'])window.addEventListener(event,requestRefresh);
     document.getElementById('syncStatus')?.addEventListener('click',()=>{

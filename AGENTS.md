@@ -1,6 +1,7 @@
 # Guia de desenvolvimento do FitApp
 
 ## Projeto e referências
+- Prioridade definida pelo proprietário em 30/11/2026, concluir o aplicativo do aluno para uso geral. Jornadas, permissões e painel profissional ficam para depois dessa conclusão. Siga a sequência atualizada em `docs/PLANO-DE-RETOMADA.md`.
 - Aplicativo para smartphone/PWA em JavaScript nativo. Interface em `public/`, API em `functions/`, verificações em `tests/` e `scripts/`.
 - Leia `README.md`, `docs/DESIGN-SYSTEM.md` e a documentação do recurso alterado. Registre decisões e limites em `docs/`.
 - Use português brasileiro na interface. Priorize a tarefa de treinar; edição e organização devem ser acessíveis sob demanda.
@@ -81,3 +82,17 @@
 - Não publique ou modifique produção sem solicitação explícita. Quando autorizado, confira o escopo, preserve snapshot/versão anterior, publique somente os serviços alterados e verifique a versão pública, os arquivos e o offline sem gravar dados reais. Registre release e recuperação em `docs/`. A publicação não transforma testes emulados em conferência física.
 - Na publicação dos novos ABCs, implante as regras Firestore que aceitam os novos métodos e `padrao` antes do Hosting. API e índices não exigem publicação por essa mudança. Preserve regras/releases anteriores e uma cópia recuperável dos fontes, sem segredos. Um Hosting antigo pode não interpretar os novos metadados; recuperação deve manter os dados e as regras compatíveis.
 - Não inclua segredos, arquivos de ambiente ou credenciais em commits ou relatórios.
+
+## Recuperação local — 25/11/2026
+
+Leia [RECUPERACAO.md](RECUPERACAO.md) para a pasta atual, branch recuperada, ponto de retomada e limitações. Os caminhos antigos deste guia são históricos. A tarefa atual é somente preparar a recuperação; implementação e publicação dependem da solicitação aplicável do proprietário. Os documentos desta retomada ainda são alterações locais não enviadas ao GitHub.
+
+## Receita v5, Seletor de Tempo, Full Body e Preparação Play Store — 30/11/2026
+- Referência vigente da revisão de treinos: `docs/REVISAO-TREINOS-V5.md`. Novos ciclos usam `schemaVersion: 5` e `modelVersion: 5` (mantendo leitura integral de versões 1–4; versões desconhecidas permanecem preservadas).
+- Modelos prontos ativos: `abc_tradicional`, `abc_sinergista` e `full_body` (A/B/C alternado para 2–3×/semana). Regras Firestore (`firestore.rules`) aceitam `full_body` em `main_method` e `level: 'padrao'`, além de bloqueio `deleting: true` durante exclusão de conta.
+- Seletor determinístico de tempo disponível (`durationTier: '40m' | '60m' | 'full'`) controla volume por camadas biomecânicas (`block.tier: 1 | 2 | 3`) sem cortar descanso artificialmente; a duração exibida (`estimateRoutineMinutes`) é estimativa operacional transparente, não tempo garantido. Ajuste pontual na sessão ("Ajustar só hoje para ~40 min") altera apenas a sessão e preserva a ficha salva.
+- Ambientes `Casa` e `Parque/praia` ficam temporariamente suspensos na interface v1.0 até definição de modelos próprios; fichas e sessões antigas continuam legíveis sem alteração.
+- Entrega 3B: rota `POST /api/conta/excluir` com reautenticação recente (`auth_time <= 300s`), bloqueio de escrita concorrente e limpeza integral; restauração validada com prévia (`backup-restore.js`); páginas públicas `public/privacidade.html` e `public/excluir-conta.html`.
+- UX mobile: diálogos acessíveis em `public/js/dialogs.js` substituem `alert()`/`confirm()` nos fluxos do aluno; ponte nativa `public/js/native-bridge.js` integra botão Voltar, haptics (respeitando movimento reduzido) e compartilhamento de JSON no Android.
+- Android multi-flavor (`demo`: `br.com.fitapp.demo`, `prod`: `br.com.fitapp`): `npm run android:prepare:demo` e `npm run android:prepare:prod`, Login Google nativo via `@capgo/capacitor-social-login` (Credential Manager → Firebase Auth) e CORS `https://localhost` em `functions/app.js`.
+- Publicação coordenada autorizada em 30/11/2026 no projeto `fitapp-operacional`, versão `61e33c22fbb672c7`: `firestore:indexes` (TTL em `api_usage.expiresAt`), `firestore:rules`, `functions` (`api` Gen2 `us-central1`) e `hosting` (77 arquivos, incluindo `/privacidade.html` e `/excluir-conta.html`). App Android `br.com.fitapp` (`1:1068510399423:android:061ba72752d748c4206f0a`) registrado no Firebase com SHA-1/SHA-256 de depuração; `android/app/src/prod/google-services.json`, `android/keystore.properties` e `.env` permanecem ignorados pelo Git. Recibo, verificação pública sem dados reais e recuperação: `docs/PUBLICACAO-V5-PLAYSTORE-2026-11-30.md`; snapshot anterior das regras em `audit/regras-antes-v5-2026-11-30.json`. Conferência física do `prodDebug` no S23, assinatura da upload key/Play App Signing e Teste Fechado (12 testadores / 14 dias) permanecem como etapas finais para a Play Store.

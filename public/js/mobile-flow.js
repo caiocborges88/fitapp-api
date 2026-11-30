@@ -1,23 +1,27 @@
 import {state} from './state.js';
 import {readJSON,blockEnabled} from './domain.js';
-import {isWorkoutModel,nextModelDay} from './workout-models.js';
-import {renderReviewReminder,appendResourceReview,appendExecutionControl} from './model-controls.js';
+import {isWorkoutModel,nextModelDay,formatEstimatedMinutes} from './workout-models.js';
+import {renderReviewReminder,appendResourceReview,appendExecutionControl,appendSessionTimeControl} from './model-controls.js';
 import {persistDraft,listDrafts,restoreDraft,discardDraft} from './drafts.js';
 import {validDraft} from './draft-domain.js';
+import {showConfirm} from './dialogs.js';
 
 const element=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text)node.textContent=text;return node;};
 function disclosure(label,className){const details=element('details',className);details.append(element('summary','',label));return details;}
 
 export function decoratePreview(list,issues){
     appendResourceReview(list);
+    appendSessionTimeControl(list);
     const kind=state.editorContext?.kind||'session';
     const preview=document.getElementById('workoutPreview');
     preview.dataset.kind=kind;
     let summary=document.getElementById('previewSummary');
     if(!summary){summary=element('p','preview-summary');summary.id='previewSummary';list.before(summary);}
-    const exercises=state.currentRoutine.filter(blockEnabled).flatMap(block=>block.exercises);
+    const visibleBlocks=state.currentRoutine.filter(block=>blockEnabled(block)&&(!block.day||kind!=='cycle'||block.day===state.editorContext.activeDay));
+    const exercises=visibleBlocks.flatMap(block=>block.exercises);
     const series=exercises.reduce((total,ex)=>total+Number(ex.sets||0),0);
-    summary.textContent=`${exercises.length} ${exercises.length===1?'exercício':'exercícios'} · ${series} ${series===1?'série':'séries'}${issues.length?' · '+issues.length+' pendências':''}`;
+    const est=formatEstimatedMinutes(visibleBlocks);
+    summary.textContent=`${exercises.length} ${exercises.length===1?'exercício':'exercícios'} · ${series} ${series===1?'série':'séries'}${est?' · '+est:''}${issues.length?' · '+issues.length+' pendências':''}`;
     summary.setAttribute('role','status');
     for(const fields of list.querySelectorAll(':scope > .editor-block-fields')){
         const tools=fields.previousElementSibling;
@@ -144,7 +148,8 @@ function refreshHome(){
     select.value=current.type;
     select.onchange=()=>{state.quickDayOverride=select.value;window.FitApp.safeSet('fitapp_quick_workout',select.value);refreshHome();};
     document.getElementById('quickWorkoutTitle').textContent=current.type.startsWith('custom_')?'Sua ficha para hoje':'Próximo treino: '+current.type;
-    document.getElementById('quickWorkoutName').textContent=current.name+' · '+current.routine.filter(blockEnabled).reduce((total,block)=>total+block.exercises.length,0)+' exercícios';
+    const quickEst=formatEstimatedMinutes(current.routine);
+    document.getElementById('quickWorkoutName').textContent=current.name+' · '+current.routine.filter(blockEnabled).reduce((total,block)=>total+block.exercises.length,0)+' exercícios'+(quickEst?' · '+quickEst:'');
     document.getElementById('quickWorkoutOpen').onclick=()=>window.FitApp.startSavedWorkout(select.value);
     document.getElementById('quickWorkoutReview').onclick=()=>window.FitApp.startWorkout(select.value);
 }
@@ -159,7 +164,7 @@ function refreshDrafts(){
         if(valid)row.append(element('small','',new Date(value.updatedAt).toLocaleString('pt-BR')));
         const actions=element('div','action-row');
         const restore=element('button','button secondary','Continuar');restore.type='button';restore.disabled=!valid;restore.onclick=()=>restoreDraft(key);actions.append(restore);
-        const discard=element('button','text-button','Descartar');discard.type='button';discard.onclick=()=>{if(confirm('Descartar este rascunho local? A ficha salva e o histórico serão preservados.'))discardDraft(key);};actions.append(discard);
+        const discard=element('button','text-button','Descartar');discard.type='button';discard.onclick=async()=>{if(await showConfirm({title:'Descartar rascunho',message:'Descartar este rascunho local? A ficha salva e o histórico serão preservados.',confirmLabel:'Descartar',danger:true}))discardDraft(key);};actions.append(discard);
         row.append(actions);panel.append(row);
     }
     let shortcut=document.getElementById('draftHomeShortcut');

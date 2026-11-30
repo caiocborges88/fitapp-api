@@ -293,7 +293,8 @@ let isolationChartInstance = null;
         if(parameters)parameters.textContent=modelSettings(method,document.getElementById('profileSelector')?.value,state.els.levelSelector?.value).description;
         const labels = {
             abc_tradicional:[['Push','Peito, ombros, tríceps e core'],['Pull','Costas, ombro posterior, braços e core'],['Pernas','Quadríceps, posteriores, quadril e panturrilhas']],
-            abc_sinergista:[['Push','Pares selecionados, complementos e core'],['Pull','Pares selecionados, braços e core'],['Pernas','Pares e séries convencionais; adutora e abdutora incluídas']],
+            abc_sinergista:[['Push','Pares selecionados, complementos e core'],['Pull','Pares selecionados, braços e core'],['Pernas','Pares e séries convencionais; glúteos e panturrilhas']],
+            full_body:[['Full Body A','Corpo inteiro · agachamento, peito reto e puxada'],['Full Body B','Corpo inteiro · quadril, inclinado e remada'],['Full Body C','Corpo inteiro · glúteos, variações e braços']],
             abc: lowerFocus ? [['Posterior e Glúteos','Posteriores, glúteos e core'],['Superiores','Costas, peito e braços'],['Anterior','Quadríceps e panturrilhas']] : [['Push','Peito, ombros e tríceps'],['Pull','Costas, ombros e bíceps'],['Legs','Pernas e panturrilhas']],
             abcd: lowerFocus ? [['Anterior','Quadríceps e panturrilhas'],['Superiores','Costas, peito e braços'],['Posterior','Isquiotibiais e glúteos'],['Glúteos','Glúteos e panturrilhas']] : [['Push','Peito e tríceps'],['Anterior','Quadríceps e panturrilhas'],['Pull','Costas e bíceps'],['Posterior','Isquiotibiais e ombros']],
             biset_sinergista: [['Peito + Tríceps','Pares complementares'],['Costas + Bíceps','Pares complementares'],['Pernas + Ombros','Pares complementares']],
@@ -616,6 +617,7 @@ let isolationChartInstance = null;
                             }
 
                             state.checkedSets++;
+                            window.FitNative?.hapticLight?.();
 
 
                             // --- LÓGICA DE BI-SET (Sinergia de Descanso) ---

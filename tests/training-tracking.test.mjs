@@ -16,17 +16,28 @@ test('contratos descrevem os dois ciclos sem promover opcionais a principais',()
         const routine=['A','B','C'].flatMap(letter=>day(letter,method).map(block=>({...block,day:letter})));
         const before=JSON.stringify(routine),report=analyzeModelContract(routine,catalogue);
         assert.equal(report.pending.length,0);assert.equal(JSON.stringify(routine),before);
-        const hip=report.requirements.find(item=>item.role==='hip');assert.equal(hip.status,method==='abc_tradicional'?'optional':'principal');
-        assert.equal(report.requirements.find(item=>item.role==='triceps').expected,method==='abc_tradicional'?'optional':'principal');
+        const hip=report.requirements.find(item=>item.role==='hip');assert.equal(hip.status,'principal');
+        assert.equal(report.requirements.find(item=>item.role==='triceps').expected,'principal');
+        assert.equal(report.requirements.find(item=>item.role==='flat').status,'principal');
         assert.deepEqual(report.days,['A','B','C']);
     }
+});
+test('cobertura de ficha antiga não exige posições acrescentadas na receita 3',()=>{
+    const legacy=day().filter(block=>block.exercises[0].slotId!=='flat');
+    const pulley=legacy.find(block=>block.exercises[0].slotId==='triceps');
+    pulley.optional=true;pulley.enabled=false;
+    for(const block of legacy)block.modelVersion=2;
+    const report=analyzeModelContract(legacy,catalogue);
+    assert.equal(report.requirements.some(item=>item.role==='flat'),false);
+    assert.equal(report.requirements.find(item=>item.role==='triceps').expected,'optional');
+    assert.equal(report.pending.length,0);
 });
 test('contrato detecta remoção, recurso ausente e troca de função disfarçada pelo slot',()=>{
     const routine=day(),first=routine[0];
     first.exercises[0].name='Voador (Peck Deck)';
     assert.equal(analyzeModelContract(routine,catalogue).requirements.find(r=>r.role==='incline').status,'unknown');
     routine.shift();assert.equal(analyzeModelContract(routine,catalogue).requirements.find(r=>r.role==='incline').status,'missing');
-    assert.equal(analyzeModelContract(routine,catalogue,{days:['A','B','C']}).requirements.filter(r=>r.day==='C'&&r.needsAttention).length,8);
+    assert.equal(analyzeModelContract(routine,catalogue,{days:['A','B','C']}).requirements.filter(r=>r.day==='C'&&r.needsAttention).length,7);
     assert.ok(analyzeModelContract(day(),catalogue,{blacklist:['Supino Inclinado com Halteres']}).pending.length);
     const manual=day();delete manual[0].exercises[0].slotId;
     assert.equal(analyzeModelContract(manual,catalogue).requirements.find(r=>r.role==='incline').status,'principal');
@@ -55,16 +66,17 @@ test('descanso e execução configurados são preservados; troca mantém identid
     routine.shift();assert.equal(compareSession(saved(routine,planned)).rows[0].changed,true);
 });
 test('opcional desativado não gera falta; opcional incluído depois não inventa previsão',()=>{
-    const routine=day(),planned=snapshotRoutine(routine,catalogue);
-    assert.equal(compareSession(saved(routine,planned)).rows.length,6);
-    routine.at(-1).enabled=true;
+    const routine=day('C');const optional=routine.find(b=>b.optional);
+    const planned=snapshotRoutine(routine,catalogue);
+    assert.equal(compareSession(saved(routine,planned)).rows.length,7);
+    optional.enabled=true;
     const row=compareSession(saved(routine,planned)).rows.at(-1);
     assert.equal(row.optional,true);assert.equal(row.planned,null);assert.equal(row.remaining,null);
 });
 test('série por lado mantém unidade e lado sem presumir execução do oposto',()=>{
-    const routine=day('B'),ex=routine.at(-1).exercises[0],planned=snapshotRoutine(routine,catalogue);
+    const routine=day('B'),ex=routine.find(b=>b.exercises.some(e=>e.slotId==='side')).exercises[0],planned=snapshotRoutine(routine,catalogue);
     ex.setsData=[{checked:true,measurementType:'duration',durationSecs:21}];
-    const log=saved(routine,planned),row=compareSession(log).rows.at(-1);
+    const log=saved(routine,planned),row=compareSession(log).rows.find(r=>r.name===ex.name);
     assert.equal(row.done,1);assert.equal(row.remaining,3);assert.equal(sideLabel(log.data[0]),'E1');
     assert.equal(sideLabel({set:4,notes:'Lado direito. teste'}),'D2');
     assert.equal(log.data[0].durationSecs,21);assert.equal(log.data[0].reps,0);
@@ -92,7 +104,7 @@ test('período usa datas inclusivas, separa faltas principais e não inventa con
     routine[0].exercises[0].setsData=[{checked:true,reps:10}];
     const log={...saved(routine,planned),date:'2026-10-29',complete:false};
     const period=periodTracking([log,{date:'2026-09-29',complete:false},{date:'2026-10-30',complete:false},{date:'2026-09-30',complete:false,data:[]}],'2026-10-29');
-    assert.equal(period.count,2);assert.equal(period.known,1);assert.equal(period.remaining,12);
+    assert.equal(period.count,2);assert.equal(period.known,1);assert.equal(period.remaining,16);
     assert.deepEqual(period.groups,[{group:'Peitoral',sets:1}]);
     assert.equal(period.unfinished.find(item=>item.name==='Supino Inclinado com Halteres').remaining,2);
     assert.equal(daysSince('2026-10-28','2026-10-29'),1);assert.equal(daysSince('2026-10-30','2026-10-29'),null);

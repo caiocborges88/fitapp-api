@@ -1,0 +1,22 @@
+{
+  "appId": "br.com.fitapp",
+  "appName": "FitApp",
+  "webDir": ".tools/android-web",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "facebook": false,
+        "apple": false,
+        "twitter": false
+      }
+    }
+  }
+}

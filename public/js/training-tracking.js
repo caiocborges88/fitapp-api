@@ -1,4 +1,5 @@
 import {blockEnabled,readJSON,measurementForTarget} from './domain.js';
+import {isWorkoutModel} from './workout-models.js';
 import {findMovement} from './environment.js';
 import {movementEmphases} from './movement-requirements.js';
 import {executionMetadata,validExecution} from './execution-contract.js';
@@ -67,7 +68,7 @@ export function trackingRecords(history,pending=[],deleted=[]){
     return [...map.values()].sort((a,b)=>(a.createdAt||Date.parse(a.date+'T12:00:00'))-(b.createdAt||Date.parse(b.date+'T12:00:00')));
 }
 export function latestModelPassage(plan,records){
-    if(!plan?.id||!['abc_tradicional','abc_sinergista'].includes(plan.method))return null;
+    if(!plan?.id||!isWorkoutModel(plan.method))return null;
     const logs=records.filter(log=>log.campaignId===plan.id&&['A','B','C'].includes(log.tipo));
     if(!logs.length)return {logs:[],startsAtA:false};
     const start=logs.findLastIndex(log=>log.tipo==='A');

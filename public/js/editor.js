@@ -4,7 +4,10 @@ import {commitWorkoutPlan} from './campaign-store.js';
 import {duplicateTemplate,moveItem,routineForTemplate} from './editor-domain.js';
 import {saveCampaignToCloud} from './sync.js';
 import {beginDraft,finishDraft,persistDraft} from './drafts.js';
-import {isWorkoutModel,modelVersion} from './workout-models.js';
+import {isWorkoutModel,modelVersion,normalizeDurationTier} from './workout-models.js';
+import {analyzeFullCycleCoverage} from './full-cycle-coverage.js';
+import {showConfirm} from './dialogs.js';
+import {environmentOptions} from './environment.js';
 
 const app=()=>window.FitApp;
 const templates=()=>readJSON(app().safeGet('fitapp_custom_workouts'),[]);
@@ -58,13 +61,17 @@ export function editPlanDay(day){
     document.getElementById('customWorkoutName').value=saved.workoutNames?.[day]||document.getElementById('previewTitle').textContent;
     configureEditor('plan',day);render();
 }
-export function editOriginal(){
+export async function editOriginal(){
     if(!allowed())return;
-    if(!confirm('Abrir a versão salva para edição permanente? Os ajustes ainda não salvos desta prévia serão descartados.'))return;
+    if(!await showConfirm({title:'Editar versão salva',message:'Abrir a versão salva para edição permanente? Os ajustes ainda não salvos desta prévia serão descartados.',confirmLabel:'Abrir edição'}))return;
     if(state.currentWorkoutType.startsWith('custom_'))editTemplate(state.currentWorkoutType.slice(7));
     else editPlanDay(state.currentWorkoutType);
 }
-export function saveEditor(){
+function coverageOptions(){
+    const options=environmentOptions();
+    return options.environment==='academia'&&Array.isArray(options.resources)&&!options.resources.length?{...options,resources:undefined,equipment:undefined}:options;
+}
+export async function saveEditor(){
     if(!allowed())return false;
     if(state.currentRoutine.some(block=>!block.exercises.length)){app().showToast('Preencha ou remova os blocos vazios antes de salvar.');return false;}
     if(state.environmentProposal?.status==='pending'){app().showToast('Revise a proposta do ambiente ou volte sem aplicar antes de salvar.');return false;}
@@ -81,8 +88,13 @@ export function saveEditor(){
         try{
             for(const day of context.days)workouts[day]=routineForTemplate(state.currentRoutine.filter(block=>block.day===day),{validatePairs:true});
         }catch(error){app().showToast(error.message);return false;}
-        if(saved&&!confirm('Salvar este ciclo substituirá o plano atual e reiniciará seu contador. As fichas pessoais e o histórico serão preservados. Continuar?'))return false;
-        const next={id:newId(),name,method:context.method,level:context.level,profile:context.profile,workouts,startDate:new Date().toISOString(),revision:1,updatedAt:Date.now(),...(isWorkoutModel(context.method)?{schemaVersion:3,modelVersion}: {})};
+        const durationTier=normalizeDurationTier(context.durationTier||saved?.durationTier);
+        if(isWorkoutModel(context.method)&&modelVersion>=4){
+            const coverage=analyzeFullCycleCoverage(workouts,window.dictionaryData,{...coverageOptions(),includeOptional:modelVersion>=5&&durationTier!=='full'});
+            if(!coverage.complete){app().showToast('O ciclo ainda tem lacunas ou exercícios incompatíveis. Revise a cobertura antes de salvar.');return false;}
+        }
+        if(saved&&!await showConfirm({title:'Substituir plano atual',message:'Salvar este ciclo substituirá o plano atual e reiniciará seu contador. As fichas pessoais e o histórico serão preservados. Continuar?',confirmLabel:'Salvar novo ciclo'}))return false;
+        const next={id:newId(),name,method:context.method,level:context.level,profile:context.profile,workouts,startDate:new Date().toISOString(),revision:1,updatedAt:Date.now(),...(isWorkoutModel(context.method)?{schemaVersion:5,modelVersion,durationTier,reviewIntervalDays:context.reviewIntervalDays||saved?.reviewIntervalDays||90}: {})};
         try{commitWorkoutPlan(window.FitStore,next,{resetCount:true});}
         catch(error){app().showToast('Não foi possível gravar o novo plano. O plano anterior foi mantido.');return false;}
         document.getElementById('mainMethodSelector').value=context.method;
@@ -94,6 +106,10 @@ export function saveEditor(){
     }else if(context.kind==='plan'){
         const saved=plan();
         if(!saved||(saved.id||null)!==context.planId||(saved.revision||0)!==context.revision){app().showToast('O plano mudou enquanto você editava. Reabra o dia antes de salvar.');return false;}
+        if(saved.modelVersion>=4){
+            const coverage=analyzeFullCycleCoverage({...saved.workouts,[context.id]:routine},window.dictionaryData,{...coverageOptions(),includeOptional:saved.modelVersion>=5&&normalizeDurationTier(saved.durationTier)!=='full'});
+            if(!coverage.complete){app().showToast('O ciclo perderia cobertura ou usaria exercícios incompatíveis. Revise antes de salvar.');return false;}
+        }
         saved.id=saved.id||newId();
         saved.workouts[context.id]=routine;saved.workoutNames={...saved.workoutNames,[context.id]:name};saved.revision=(saved.revision||0)+1;saved.updatedAt=Date.now();
         if(!app().safeSet('fitapp_campaign_data',JSON.stringify(saved)))return false;
@@ -131,11 +147,11 @@ export function addBlock(){
     }else state.currentRoutine.push(block);
     render();
 }
-export function removeBlock(index){
+export async function removeBlock(index){
     if(!allowed())return;
     const block=state.currentRoutine[index];if(!block)return;
     if(state.currentRoutine.filter(item=>item.day===block.day).length<=1){app().showToast('Mantenha pelo menos um bloco por dia.');return;}
-    if(block.exercises.length&&!confirm('Remover este bloco e seus exercícios da edição? A ficha salva só muda após salvar.'))return;
+    if(block.exercises.length&&!await showConfirm({title:'Remover bloco',message:'Remover este bloco e seus exercícios da edição? A ficha salva só muda após salvar.',confirmLabel:'Remover',danger:true}))return;
     state.currentRoutine.splice(index,1);render();
 }
 export function changeExercise(block,index,field,value){

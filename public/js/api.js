@@ -11,7 +11,9 @@ const firebaseConfig = {
     appId: "1:1068510399423:web:6edf28fca8bae113206f0a"
 };
 
-const useEmulators = ['localhost','127.0.0.1'].includes(location.hostname) && (location.port === '5000' || new URLSearchParams(location.search).get('emulator') === '1');
+const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
+const nativeDemo = Boolean(isNative && window.FitNativeDemo);
+const useEmulators = nativeDemo || (!isNative && ['localhost','127.0.0.1'].includes(location.hostname) && (location.port === '5000' || new URLSearchParams(location.search).get('emulator') === '1'));
 if (useEmulators) { firebaseConfig.projectId = 'demo-fitapp'; }
 
 // 2. INICIALIZAÇÃO DO MOTOR E PROVEDORES
@@ -28,7 +30,23 @@ if (useEmulators) {
 }
 
 var FitAPI = (() => {
-    const BASE_URL = '/api';
+    const BASE_URL = nativeDemo ? 'http://127.0.0.1:5000/api' : isNative ? 'https://fitapp-operacional.web.app/api' : '/api';
+    let socialInitialized = false;
+
+    async function nativeGoogleCredential() {
+        const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
+        if (!SocialLogin) throw new Error('Login Google nativo indisponível neste pacote.');
+        const webClientId = window.FitNativeConfig?.googleWebClientId || '';
+        if (!webClientId) throw new Error('Configuração OAuth do Android ausente (FITAPP_GOOGLE_WEB_CLIENT_ID).');
+        if (!socialInitialized) {
+            await SocialLogin.initialize({ google: { webClientId } });
+            socialInitialized = true;
+        }
+        const response = await SocialLogin.login({ provider: 'google', options: {} });
+        const idToken = response?.result?.idToken;
+        if (!idToken) throw new Error('Não foi possível confirmar sua conta Google.');
+        return firebase.auth.GoogleAuthProvider.credential(idToken);
+    }
 
     // 3. MONITOR DE RADAR (Fica vigiando se alguém logou ou deslogou)
     auth.onAuthStateChanged((user) => {
@@ -36,7 +54,7 @@ var FitAPI = (() => {
         if (user) {
             // Se logou, derruba o escudo visual e libera o app
             if (overlay) overlay.style.display = 'none';
-            console.log("Comandante a bordo:", user.displayName);
+            console.log("Usuário conectado:", user.displayName);
         } else {
             // Se não tem ninguém logado, levanta o escudo
             if (overlay) overlay.style.display = 'flex';
@@ -46,10 +64,20 @@ var FitAPI = (() => {
     // 4. FUNÇÃO DE LOGIN
     async function loginComGoogle() {
         try {
+            if (nativeDemo) {
+                await window.FitNativeDemo.login(auth);
+                return;
+            }
+            if (isNative) {
+                const credential = await nativeGoogleCredential();
+                await auth.signInWithCredential(credential);
+                return;
+            }
             await auth.signInWithPopup(googleProvider);
         } catch (error) {
-            console.error("Falha na biometria do Google:", error);
-            alert("Não foi possível acessar. Tente novamente.");
+            console.error("Falha ao entrar com Google:", error);
+            if(window.FitDialogs)await window.FitDialogs.showAlert({title:'Não foi possível entrar',message:'Confira sua conexão e tente acessar com sua conta Google novamente.'});
+            else window.FitApp?.showToast?.('Não foi possível acessar. Tente novamente.');
         }
     }
 
@@ -76,7 +104,7 @@ var FitAPI = (() => {
     async function salvarTreino(payload) {
         try {
             const user = auth.currentUser;
-            if (!user) throw new Error("Acesso negado. Usuário fantasma.");
+            if (!user) throw new Error("Acesso negado. Entre na sua conta para continuar.");
             if (payload.userId !== user.uid || !payload._id) throw new Error('Identidade da sessão inválida.');
 
             // Adiciona a "Dog Tag" do atleta no pacote de dados antes de enviar
@@ -124,6 +152,30 @@ var FitAPI = (() => {
         if (!user) throw new Error('Entre na sua conta para usar este recurso.');
         const token = await user.getIdToken();
         return fetch(BASE_URL + route, { ...options, headers: { ...options.headers, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(55000) });
+    }
+
+    async function reautenticarComGoogle() {
+        const user = auth.currentUser;
+        if (!user) throw new Error('Entre na sua conta para continuar.');
+        if (nativeDemo) {
+            await window.FitNativeDemo.login(auth);
+            return;
+        }
+        if (isNative) {
+            const credential = await nativeGoogleCredential();
+            await user.reauthenticateWithCredential(credential);
+            return;
+        }
+        await user.reauthenticateWithPopup(googleProvider);
+    }
+
+    async function excluirConta() {
+        const response = await authorizedFetch('/conta/excluir', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+        });
+        return handleResponse(response);
     }
 
     async function solicitarRecompensa(sessionId, action = 'claim') {
@@ -195,7 +247,7 @@ var FitAPI = (() => {
                 if(!previous.exists)tx.set(deletion,{deletedAt:firebase.firestore.FieldValue.serverTimestamp()});
                 tx.delete(db.collection('treinos_concluidos').doc(docId));
             });
-            console.log("Treino aniquilado da base:", docId);
+            console.log("Registro removido da nuvem:", docId);
             return true;
         } catch (error) {
             console.error("Erro ao deletar treino:", error);
@@ -209,7 +261,9 @@ var FitAPI = (() => {
         getCoachFeedback,
         importarTreinoIA,
         carregarHistoricoNuvem, // NOVO: Expõe a função de resgate
-        loginComGoogle // Expõe a função para o botão do index.html
-        , solicitarRecompensa
+        loginComGoogle, // Expõe a função para o botão do index.html
+        reautenticarComGoogle,
+        excluirConta,
+        solicitarRecompensa
     };
 })();

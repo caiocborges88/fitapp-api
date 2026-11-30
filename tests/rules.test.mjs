@@ -32,7 +32,7 @@ test('regras: isolamento, privilégio, imutabilidade e consultas reais',{skip:!e
     await assertFails(getDocs(collection(a,'rankings')));
     const campanha={campaign_data:'',campaign_count:'0',blacklist:'[]',main_method:'abc',profile:'hipertrofia',level:'iniciante',custom_workouts:'[]',updatedAt:Date.now()};
     await assertSucceeds(setDoc(doc(a,'usuarios/a'),{campanha}));
-    for(const method of ['abc_tradicional','abc_sinergista'])await assertSucceeds(setDoc(doc(a,'usuarios/a'),{campanha:{...campanha,main_method:method,level:'padrao',campaign_data:JSON.stringify({id:'new-model',schemaVersion:2,modelVersion:1,workouts:{}})}}));
+    for(const method of ['abc_tradicional','abc_sinergista','full_body'])await assertSucceeds(setDoc(doc(a,'usuarios/a'),{campanha:{...campanha,main_method:method,level:'padrao',campaign_data:JSON.stringify({id:'new-model',schemaVersion:5,modelVersion:5,durationTier:'60m',workouts:{}})}}));
     await assertFails(setDoc(doc(a,'usuarios/a'),{campanha:{...campanha,main_method:'abc',level:'padrao'}}));
     await assertSucceeds(setDoc(doc(a,'usuarios/a'),{campanha}));
     await assertFails(updateDoc(doc(a,'usuarios/a'),{role:'admin'}));
@@ -57,5 +57,8 @@ test('regras: isolamento, privilégio, imutabilidade e consultas reais',{skip:!e
     }));
     await assertFails(updateDoc(doc(a,'usuarios/a'),{campanha:{...campanha,campaign_count:'999'}}));
     await assertFails(updateDoc(doc(a,'usuarios/a'),{syncVersion:2,lastOperation:'first'}));
+    await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),'usuarios/a'),{deleting:true},{merge:true});});
+    await assertFails(setDoc(doc(a,'treinos_concluidos/during-delete'),payload));
+    await assertFails(updateDoc(doc(a,'usuarios/a'),{campanha}));
   }finally{await env.cleanup();}
 });

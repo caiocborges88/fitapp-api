@@ -14,6 +14,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/vinculos/$(request.auth.uid + '_' + uid)).data.active == true;
     }
     function canRead(uid) { return owner(uid) || admin() || trainer(uid); }
+    function notDeleting(uid) {
+      return !exists(/databases/$(database)/documents/usuarios/$(uid))
+        || get(/databases/$(database)/documents/usuarios/$(uid)).data.get('deleting', false) != true;
+    }
     function shortString(value, max) { return value is string && value.size() <= max; }
     function validSession(d) {
       return d.keys().hasAll(['userId','date','tipo','method','duration_secs','data','timestamp','createdAt','complete','campaignId'])
@@ -30,10 +34,10 @@ service cloud.firestore {
     match /treinos_concluidos/{id} {
       allow get: if signedIn() && (!exists(/databases/$(database)/documents/treinos_concluidos/$(id)) || canRead(resource.data.userId));
       allow list: if signedIn() && canRead(resource.data.userId);
-      allow create: if signedIn() && owner(request.resource.data.userId) && validSession(request.resource.data) && request.resource.data.timestamp == request.time
+      allow create: if signedIn() && owner(request.resource.data.userId) && notDeleting(request.auth.uid) && validSession(request.resource.data) && request.resource.data.timestamp == request.time
         && !exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)/exclusoes/$(id));
       allow update: if false;
-      allow delete: if signedIn() && (!exists(/databases/$(database)/documents/treinos_concluidos/$(id)) || owner(resource.data.userId))
+      allow delete: if signedIn() && notDeleting(request.auth.uid) && (!exists(/databases/$(database)/documents/treinos_concluidos/$(id)) || owner(resource.data.userId))
         && existsAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)/exclusoes/$(id));
     }
     function validCampaign(c) {
@@ -42,9 +46,9 @@ service cloud.firestore {
         && (!c.keys().hasAny(['deleted_templates']) || shortString(c.deleted_templates,300000))
         && shortString(c.campaign_data,300000) && shortString(c.custom_workouts,300000)
         && shortString(c.blacklist,30000) && shortString(c.campaign_count,12)
-        && c.main_method in ['abc','ppl','abcd','biset_agonista','biset_antagonista','biset_sinergista','circuito','calistenia','abc_tradicional','abc_sinergista']
+        && c.main_method in ['abc','ppl','abcd','biset_agonista','biset_antagonista','biset_sinergista','circuito','calistenia','abc_tradicional','abc_sinergista','full_body']
         && c.profile in ['hipertrofia','definicao','feminino','tatico']
-        && (c.level in ['iniciante','intermediario','avancado'] || (c.level == 'padrao' && c.main_method in ['abc_tradicional','abc_sinergista'])) && c.updatedAt is number;
+        && (c.level in ['iniciante','intermediario','avancado'] || (c.level == 'padrao' && c.main_method in ['abc_tradicional','abc_sinergista','full_body'])) && c.updatedAt is number;
     }
     function validUser(d) { return d.keys().hasAll(['campanha']) && validCampaign(d.campanha); }
     function versionedUser(uid) {
@@ -59,13 +63,13 @@ service cloud.firestore {
       allow read: if canRead(uid);
       allow create: if owner(uid) && validUser(request.resource.data)
         && (request.resource.data.keys().hasOnly(['campanha']) || (request.resource.data.keys().hasOnly(['campanha','syncVersion','lastOperation']) && versionedUser(uid)));
-      allow update: if owner(uid) && validUser(request.resource.data)
+      allow update: if owner(uid) && resource.data.get('deleting', false) != true && validUser(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['campanha','syncVersion','lastOperation'])
         && ((!resource.data.keys().hasAny(['syncVersion']) && !request.resource.data.keys().hasAny(['syncVersion'])) || versionedUser(uid));
       allow delete: if false;
       match /sync_operations/{id} {
         allow read: if owner(uid);
-        allow create: if owner(uid) && request.resource.data.keys().hasOnly(['version','createdAt','conflicts'])
+        allow create: if owner(uid) && notDeleting(uid) && request.resource.data.keys().hasOnly(['version','createdAt','conflicts'])
           && shortString(request.resource.data.conflicts,600000)
           && request.resource.data.createdAt == request.time
           && request.resource.data.version == getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.syncVersion
@@ -74,7 +78,7 @@ service cloud.firestore {
       }
       match /exclusoes/{id} {
         allow read: if owner(uid);
-        allow create: if owner(uid) && request.resource.data.keys().hasOnly(['deletedAt']) && request.resource.data.deletedAt == request.time;
+        allow create: if owner(uid) && notDeleting(uid) && request.resource.data.keys().hasOnly(['deletedAt']) && request.resource.data.deletedAt == request.time;
         allow update, delete: if false;
       }
     }

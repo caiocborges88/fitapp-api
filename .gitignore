@@ -10,3 +10,17 @@ audit/*-document-extraction.json
 audit/ods-odt-comparison.json
 audit/*.zip
 audit/*.patch
+android/.gradle/
+android/.idea/
+android/local.properties
+android/**/build/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/
+android/**/*.jks
+android/**/*.keystore
+android/app/google-services.json
+
+android/keystore.properties
+android/app/src/*/google-services.json

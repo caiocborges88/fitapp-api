@@ -188,8 +188,9 @@ export function startCooldownTimer() {
         
         if (timeLeft <= 0) {
             clearInterval(state.cooldownTimerInterval);
+            window.FitNative?.hapticSuccess?.();
             window.FitApp.showToast('Temporizador concluído.');
-            if(state.audioEnabled) window.FitApp.speak("Recuperação finalizada. Excelente combate.");
+            if(state.audioEnabled) window.FitApp.speak("Recuperação finalizada. Bom treino.");
             window.FitApp.finalizeSession(false, false);
         }
     }, 1000);
@@ -249,8 +250,9 @@ export function executeAutoPhase() {
     
     if (nextSet === -1) {
         stopAutoPilot();
-        if(state.audioEnabled) window.FitApp.speak("Ciclo de séries concluído com sucesso.");
-        window.FitApp.showToast("Automação finalizada. Alvo abatido.");
+        window.FitNative?.hapticSuccess?.();
+        if(state.audioEnabled) window.FitApp.speak("Ciclo de séries concluído.");
+        window.FitApp.showToast("Intervalos guiados finalizados.");
         return;
     }
 

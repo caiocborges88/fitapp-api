@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Excluir conta e dados · FitApp</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/energy.css">
+  <style>
+    body{margin:0;padding:24px 16px 48px}
+    .legal-shell{max-width:680px;margin:0 auto;display:grid;gap:18px}
+    .legal-shell h1{margin:0;font-size:1.65rem}
+    .legal-shell h2{margin:0 0 8px;font-size:1.1rem}
+    .legal-shell p,.legal-shell li{line-height:1.6}
+    .status-box{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2,var(--surface))}
+  </style>
+</head>
+<body>
+  <main class="legal-shell">
+    <header class="panel">
+      <span class="eyebrow">FITAPP · EXCLUSÃO DE CONTA</span>
+      <h1>Excluir minha conta e dados</h1>
+      <p>Esta página permite excluir permanentemente sua conta do FitApp mesmo que você já tenha desinstalado o aplicativo Android.</p>
+      <p><a href="/">Voltar ao FitApp</a> · <a href="privacidade.html">Política de Privacidade</a></p>
+    </header>
+
+    <section class="panel">
+      <h2>O que será excluído permanentemente</h2>
+      <ul>
+        <li>Sua conta de acesso do FitApp (Firebase Authentication).</li>
+        <li>Todo o histórico de treinos registrados (<code>treinos_concluidos</code>).</li>
+        <li>Seu plano atual, fichas pessoais, exclusões e histórico de sincronização (<code>usuarios</code>).</li>
+        <li>Seu álbum opcional, conquistas e projeção de coleção (<code>jogadores</code>, <code>rankings</code>, <code>recompensas</code>).</li>
+      </ul>
+      <p><strong>Atenção:</strong> a exclusão é imediata e irreversível. Se quiser guardar seus treinos antes, abra o aplicativo e use <em>Perfil → Exportar dados de treino</em>.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Como excluir pelo aplicativo</h2>
+      <p>No FitApp (Android ou Web), abra a aba <strong>Mais / Perfil</strong>, role até <strong>Seus dados de treino</strong> e toque em <strong>Excluir minha conta e dados</strong>.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Excluir agora pela web</h2>
+      <p>Entre novamente com a conta Google usada no FitApp para confirmar sua identidade e executar a exclusão imediata.</p>
+      <p id="deleteWebStatus" class="status-box" role="status">Nenhuma conta conectada nesta página.</p>
+      <div class="action-row">
+        <button id="btnWebDelete" type="button" class="button danger">Entrar com Google e excluir minha conta</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="vendor/firebase-app.js"></script>
+  <script src="vendor/firebase-auth.js"></script>
+  <script src="vendor/firebase-firestore.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/ai-policy.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    (function(){
+      const status=document.getElementById('deleteWebStatus');
+      const button=document.getElementById('btnWebDelete');
+      button.addEventListener('click',async()=>{
+        button.disabled=true;
+        status.textContent='Abrindo confirmação da sua conta Google…';
+        try{
+          const provider=new firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({prompt:'select_account'});
+          const cred=await firebase.auth().signInWithPopup(provider);
+          const user=cred.user;
+          if(!user)throw new Error('Autenticação cancelada.');
+          status.textContent=`Conta autenticada (${user.email}). Executando exclusão…`;
+          await window.FitAPI.excluirConta();
+          const prefix=`fitapp:user:${user.uid}:`;
+          for(const key of Object.keys(localStorage))if(key.startsWith(prefix))localStorage.removeItem(key);
+          await firebase.auth().signOut().catch(()=>{});
+          status.textContent='Conta e dados do FitApp excluídos permanentemente.';
+        }catch(error){
+          console.error(error);
+          status.textContent=error?.message||'Não foi possível concluir a exclusão. Tente novamente.';
+        }finally{
+          button.disabled=false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

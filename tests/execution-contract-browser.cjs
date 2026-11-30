@@ -13,7 +13,7 @@ const fake=require('./fixtures/firebase.cjs');
         const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
         await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>FitStore.get('fitapp_cloud_base'));
         await page.evaluate(()=>{FitStore.set('fitapp_resources_academia','[]');FitApp.openForgeModal();document.getElementById('forgeMethod').value='abc_sinergista';FitApp.updateForgeOptions();FitApp.generateForgedWorkout();});
-        assert.equal(await page.locator('#executionResourcesReview').count(),1);
+        assert.equal(await page.locator('#executionResourcesReview').count(),1,await page.locator('#toast').textContent());
         await page.click('#saveAndTrainButton');assert.equal(await page.evaluate(async()=>(await import('/js/state.js')).state.isWorkoutActive),false);
         await page.getByRole('button',{name:'Conferi os equipamentos desta ficha'}).click();
         await page.evaluate(()=>FitApp.confirmSwap(0,1,'Tríceps Francês com Halter'));

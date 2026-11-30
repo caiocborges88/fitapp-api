@@ -1,12 +1,14 @@
 # Plano de desenvolvimento do FitApp
 
-## Direção atual — SaaS para acompanhamento profissional
+## Direção atual — concluir o aplicativo para uso geral
 
-Em 15/10/2026, o responsável ampliou a visão do FitApp: aplicativo do aluno conectado a um painel profissional, com evolução para SaaS. O primeiro segmento recomendado é personal trainers e seus alunos, com espaços separados por profissional/equipe, atribuições e compartilhamento explícito.
+Em 30/11/2026, o responsável definiu como prioridade concluir o aplicativo do aluno para uso geral. O ciclo profissional será retomado depois dessa conclusão. O uso individual deve permitir montar ou cadastrar a ficha, treinar, registrar e consultar o histórico com continuidade entre dispositivos.
 
-O plano estratégico vigente está em [docs/PLANO-SAAS.md](docs/PLANO-SAAS.md): fases 0–7, arquitetura proposta, permissões, métricas, critérios de avanço e migração. O diário de treino existente será preservado como base da experiência do aluno. As entregas abaixo registram a evolução dessa base; não significam que o SaaS já esteja implementado. O adiamento anterior do produto para treinadores foi substituído por esta nova direção explícita.
+O [plano SaaS](docs/PLANO-SAAS.md), registrado em 15/10, fica como referência de expansão futura. A sequência vigente está no [plano de retomada](docs/PLANO-DE-RETOMADA.md). As entregas datadas abaixo conservam seu estado histórico, complementado pelos recibos posteriores de publicação e pelas verificações da retomada.
 
-A próxima entrega é detalhar contratos, jornadas, permissões e métricas da fase 0, seguida das lacunas de segurança e gestão integral dos dados da fase 1.
+A próxima entrega é levantar as pendências do aplicativo atual, conferir o percurso completo do primeiro acesso ao histórico e priorizar correções. A conclusão proposta inclui gestão integral dos dados, verificação em aparelhos reais e um piloto de uso individual. Cada pendência terá evidência e critério de aceitação antes de entrar em implementação.
+
+Também por solicitação de 30/11, a conclusão inclui uma fase Android antes do piloto, com projeto no Android Studio e instalação de depuração por USB no Galaxy S23 do proprietário. Essa fase validará login, treino, persistência, retomada, offline, sincronização e atualização no aparelho. O roteiro está na etapa 6 do plano de retomada.
 
 ## Regras de trabalho
 
@@ -46,7 +48,7 @@ Parte 3B pendente: exclusão integral da conta com autenticação recente e bloq
 
 Observar praticantes realizando tarefas, medir falhas de salvamento e sincronização, tempo até primeiro registro e uso espontâneo dos opcionais. Definir política de dados antes de instrumentação externa. Avaliar conquistas, acessibilidade e testes em iOS/Android reais.
 
-Ranking, relógios e Strava continuam adiados até demanda, integração e operação definidas. O acompanhamento profissional passa a seguir as fases do plano SaaS vigente. Não apagar coleções existentes por retirar sua entrada da navegação.
+Ranking, relógios e Strava continuam adiados até demanda, integração e operação definidas. O acompanhamento profissional fica para depois da conclusão do aplicativo de uso geral. Coleções existentes devem ser preservadas.
 
 ## Critério de conclusão de uma entrega
 

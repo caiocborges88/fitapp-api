@@ -35,5 +35,9 @@ test('política atual bloqueia toda IA antes de quota/provedor e mantém recompe
     assert.equal((await fetch(url+'/coach')).status,401);
     const rewards=await fetch(url+'/recompensas',{method:'POST',headers,body:JSON.stringify({sessionId:'sample'})});
     assert.equal(rewards.status,200);assert.equal(quota,1);
+    const nativeCors=await fetch(url+'/recompensas',{method:'OPTIONS',headers:{Origin:'https://localhost','Access-Control-Request-Method':'POST'}});
+    assert.equal(nativeCors.headers.get('access-control-allow-origin'),'https://localhost');
+    const blockedCors=await fetch(url+'/recompensas',{method:'OPTIONS',headers:{Origin:'https://evil.example','Access-Control-Request-Method':'POST'}});
+    assert.equal(blockedCors.headers.get('access-control-allow-origin'),null);
   }finally{await new Promise(resolve=>server.close(resolve));}
 });

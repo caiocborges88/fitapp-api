@@ -6,12 +6,19 @@ import {modelSettings} from './model-settings.js';
 import { state } from './state.js';
 import { normalizeRoutine,readJSON } from './domain.js';
 import {persistDraft} from './drafts.js';
-import {isWorkoutModel,createModelDay} from './workout-models.js';
+import {isWorkoutModel,createModelDay,normalizeDurationTier,modelDescription} from './workout-models.js';
+import {analyzeFullCycleCoverage} from './full-cycle-coverage.js';
 
 export function executeForgePlan(method, avoidNames = [], options = environmentOptions(), existingWorkouts = {}) {
     if(isWorkoutModel(method)){
         if(Object.keys(existingWorkouts).length)return structuredClone(existingWorkouts);
-        return Object.fromEntries(['A','B','C'].map(day=>[day,createModelDay(method,day,window.dictionaryData,{...options,blacklist:[...(options.blacklist||[]),...avoidNames]})]));
+        const durationTier=normalizeDurationTier(options.durationTier);
+        const selected={...options,durationTier,blacklist:[...(options.blacklist||[]),...avoidNames]};
+        const workouts=Object.fromEntries(['A','B','C'].map(day=>[day,createModelDay(method,day,window.dictionaryData,selected)]));
+        const coverageBase=selected.environment==='academia'&&Array.isArray(selected.resources)&&!selected.resources.length?{...selected,resources:undefined,equipment:undefined}:selected;
+        const coverage=analyzeFullCycleCoverage(workouts,window.dictionaryData,{...coverageBase,includeOptional:durationTier!=='full'});
+        if(!coverage.complete)throw new Error('O ciclo não cobre todas as ênfases revisadas: '+coverage.missing.map(item=>item.label).join(', ')+'. Revise os recursos e as exclusões.');
+        return workouts;
     }
     if(retiredMethod(method)){
         if(!Object.values(existingWorkouts).some(routine=>Array.isArray(routine)&&routine.length))throw new Error(retiredMethodMessage);
@@ -40,8 +47,11 @@ export function openForgeModal({fromPreferences=false}={}) {
     for(const [target,source]of [['forgeProfile','profileSelector'],['forgeLevel','levelSelector']]){
         const field=document.getElementById(target);if(field)field.value=document.getElementById(source).value;
     }
-    const method=fromPreferences?document.getElementById('mainMethodSelector').value:readJSON(window.FitStore?.get('fitapp_campaign_data'),null)?.method;
+    const savedPlan=readJSON(window.FitStore?.get('fitapp_campaign_data'),null);
+    const method=fromPreferences?document.getElementById('mainMethodSelector').value:savedPlan?.method;
     document.getElementById('forgeMethod').value=isWorkoutModel(method)?method:'abc_tradicional';
+    const tierEl=document.getElementById('forgeDurationTier');
+    if(tierEl)tierEl.value=normalizeDurationTier(savedPlan?.durationTier);
     window.FitEnvironment?.refresh();
     document.getElementById('forgeModal').style.display = 'flex';
     updateForgeOptions();
@@ -49,14 +59,17 @@ export function openForgeModal({fromPreferences=false}={}) {
 }
 
 export function updateForgeOptions() {
-    const fixed=isWorkoutModel(document.getElementById('forgeMethod').value);
+    const method=document.getElementById('forgeMethod').value;
+    const durationTier=normalizeDurationTier(document.getElementById('forgeDurationTier')?.value);
+    const fixed=isWorkoutModel(method);
     const explanation=document.getElementById('forgeModelDescription');
-    if(explanation)explanation.textContent=document.getElementById('forgeMethod').value==='abc_sinergista'?'ABC sinergista: alguns exercícios são feitos em pares, seguidos pelo descanso da volta. Os demais são feitos em séries convencionais.':'ABC tradicional: faça as séries de um exercício antes de passar ao próximo. O descanso já está definido em cada bloco.';
+    if(explanation)explanation.textContent=modelDescription(method,durationTier);
+    document.getElementById('forgeDurationTier')?.closest('label')?.toggleAttribute('hidden',!fixed);
     for(const id of ['forgeProfile','forgeLevel'])document.getElementById(id)?.closest('label')?.toggleAttribute('hidden',fixed);
     const box = document.getElementById('forgeSubOptionsBox');
     if (box) box.hidden = true;
     const description=document.getElementById('forgeParameters');
-    if(description)description.textContent=modelSettings(document.getElementById('forgeMethod').value,document.getElementById('forgeProfile')?.value||document.getElementById('profileSelector').value,document.getElementById('forgeLevel')?.value||state.els.levelSelector?.value).description;
+    if(description)description.textContent=modelSettings(method,document.getElementById('forgeProfile')?.value||document.getElementById('profileSelector').value,document.getElementById('forgeLevel')?.value||state.els.levelSelector?.value).description;
 }
 
 export function generateForgedWorkout() {
@@ -66,6 +79,7 @@ export function generateForgedWorkout() {
     }
     if(!persistDraft())return;
     const method = document.getElementById('forgeMethod').value;
+    const durationTier=normalizeDurationTier(document.getElementById('forgeDurationTier')?.value);
     const profile=isWorkoutModel(method)?'hipertrofia':document.getElementById('forgeProfile')?.value||document.getElementById('profileSelector').value;
     const level=isWorkoutModel(method)?'padrao':document.getElementById('forgeLevel')?.value||state.els.levelSelector.value;
     if (!document.querySelectorAll('.forge-equip-chip.active').length) {
@@ -73,7 +87,7 @@ export function generateForgedWorkout() {
         return;
     }
     let workouts;
-    try { workouts = executeForgePlan(method,readJSON(window.FitStore?.get('fitapp_blacklist'),[]),{...environmentOptions(),profile,level}); }
+    try { workouts = executeForgePlan(method,readJSON(window.FitStore?.get('fitapp_blacklist'),[]),{...environmentOptions(),profile,level,durationTier}); }
     catch (error) { window.FitApp.showToast(error.message); return; }
     state.currentRoutine = Object.entries(workouts).flatMap(([day, blocks]) =>
         blocks.map(block => ({...block, day})));
@@ -85,7 +99,7 @@ export function generateForgedWorkout() {
     Object.assign(state.editorContext, {
         method: method === 'ppl' ? 'abc' : method,
         days: Object.keys(workouts),
-        profile,level
+        profile,level,durationTier
     });
     state.previewModel={method:state.editorContext.method,profile:state.editorContext.profile,level:state.editorContext.level};
     window.FitApp.adjustRestTime(modelSettings(method,state.editorContext.profile,state.editorContext.level).restSeconds);

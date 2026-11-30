@@ -1,5 +1,13 @@
 # FitApp
 
+## Cobertura do ciclo e revisão periódica — 30/11/2026
+
+Os novos ABCs verificam 26 ênfases e funções revisadas ao longo de A+B+C. O usuário escolhe o intervalo de revisão (90 dias inicialmente) e confere a proposta de troca antes de salvar outro plano. Fichas e histórico anteriores permanecem preservados. Escopo, limites e validação: [docs/CICLO-COMPLETO-E-TROCA-2026-11-30.md](docs/CICLO-COMPLETO-E-TROCA-2026-11-30.md).
+
+## Android em desenvolvimento
+
+Projeto em `android/`, aberto pelo Android Studio com `npm run android:open` após `npm run android:prepare`. A primeira entrega instalou `FitApp Demo` no Galaxy S23 físico usando conta fictícia e emuladores `demo-fitapp`. Treino, retomada, offline, sincronização e atualização do APK foram conferidos no aparelho. Login Google nativo e conta real permanecem pendentes. Ambiente, instalação e limites em [docs/ANDROID.md](docs/ANDROID.md).
+
 ## Catálogo e execução revisados — publicados em 01/11/2026
 
 122 movimentos com orientações específicas; condicionamento/mobilidade retirados das novas escolhas, preservando registros antigos. Novas execuções identificam variante, recursos, repetições por lado e convenção de carga; trocas e histórico conservam essas informações sem converter dados antigos. Escopo, versões e verificações: [docs/CATALOGO-E-EXECUCAO-REVISADOS.md](docs/CATALOGO-E-EXECUCAO-REVISADOS.md).
@@ -144,4 +152,4 @@ Casa e Parque/praia usam peso corporal por padrão. Recursos adicionais devem se
 
 ## Evolução para SaaS profissional
 
-A direção atual inclui aplicativo do aluno e painel profissional com espaços de trabalho isolados. Arquitetura proposta, fases e critérios de conclusão estão em [docs/PLANO-SAAS.md](docs/PLANO-SAAS.md). Esse plano não representa implementação ou publicação do SaaS. O histórico das entregas da base continua em `PLANO-DE-DESENVOLVIMENTO.md`.
+A prioridade definida em 30/11/2026 é concluir o aplicativo do aluno para uso geral. A sequência está em [docs/PLANO-DE-RETOMADA.md](docs/PLANO-DE-RETOMADA.md). O painel e os vínculos profissionais ficam para depois dessa conclusão, com a proposta preservada em [docs/PLANO-SAAS.md](docs/PLANO-SAAS.md). O histórico das entregas continua em `PLANO-DE-DESENVOLVIMENTO.md`.

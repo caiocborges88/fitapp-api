@@ -1,8 +1,8 @@
 {
   "project": "fitapp-operacional",
-  "version": "81a8046d9b7d567e",
-  "checkedAt": "2026-10-22T19:33:55.079Z",
-  "matchingFiles": 53,
+  "version": "61e33c22fbb672c7",
+  "checkedAt": "2026-11-30T19:35:24.570Z",
+  "matchingFiles": 77,
   "api": [
     {
       "path": "coach",

@@ -1,6 +1,8 @@
 # FitApp — plano de evolução para SaaS profissional
 
-Data: 15/10/2026. Estado: direção proposta e registrada após solicitação do responsável. Este documento orienta as próximas entregas; não significa que a arquitetura descrita já foi implementada ou publicada.
+Proposta registrada em 15/10/2026. Prioridade atualizada pelo responsável em 30/11/2026, concluir primeiro o aplicativo do aluno para uso geral. A evolução profissional descrita neste documento fica adiada até essa conclusão. Jornadas, permissões, painel e operação SaaS serão retomados nessa fase futura. As seções abaixo preservam a proposta histórica.
+
+A etapa Android foi antecipada para a conclusão do aplicativo individual, conforme solicitação posterior de 30/11. O plano vigente prevê Android Studio e instalação por USB no Galaxy S23 em modo de depuração antes do piloto. Siga a etapa 6 de [PLANO-DE-RETOMADA.md](PLANO-DE-RETOMADA.md) para essa sequência.
 
 ## 1. Produto e primeiro mercado
 

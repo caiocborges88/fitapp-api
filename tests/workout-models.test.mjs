@@ -15,20 +15,23 @@ const gym={environment:'academia',allEquipment:true};
 const active=blocks=>blocks.filter(b=>!b.optional||b.enabled);
 const signature=blocks=>blocks.map(b=>({type:b.type,rest:b.restSeconds,exercises:b.exercises.map(e=>[e.name,e.sets,e.target])}));
 
-test('novos ABCs são fixos e independem de nível, foco e sorteio; C inclui adutora/abdutora e não acrescenta core',()=>{
+test('novos ABCs são fixos e independem de nível, foco e sorteio; C inclui adutora/abdutora no perfil completo e não acrescenta core',()=>{
     const random=Math.random;Math.random=()=>{throw new Error('não sortear');};
     try{
         for(const method of ['abc_tradicional','abc_sinergista']){
-            const base=executeForgePlan(method,[],gym);
+            const base=executeForgePlan(method,[],{...gym,durationTier:'full'});
             for(const level of ['iniciante','intermediario','avancado','padrao'])for(const profile of ['hipertrofia','definicao','feminino','tatico']){
-                const plan=executeForgePlan(method,[],{...gym,level,profile});
+                const plan=executeForgePlan(method,[],{...gym,durationTier:'full',level,profile});
                 for(const day of ['A','B','C'])assert.deepEqual(signature(plan[day]),signature(base[day]));
             }
             assert.ok(base.C.some(b=>b.exercises.some(e=>e.name==='Cadeira Adutora')&&!b.optional));
             assert.ok(base.C.some(b=>b.exercises.some(e=>e.name==='Cadeira Abdutora')&&!b.optional));
             assert.ok(base.C.some(b=>b.exercises.some(e=>e.name==='Cadeira Extensora')));
             assert.equal(base.C.some(b=>b.exercises.some(e=>e.slotId==='flexion'||e.slotId==='side')),false);
-            assert.ok(base.A.every(b=>b.restSeconds&&b.modelVersion===2));
+            assert.ok(base.A.every(b=>b.restSeconds&&b.modelVersion===5));
+            const chestRoles=active(base.A).flatMap(b=>b.exercises.map(ex=>ex.slotId)).filter(role=>['incline','flat','chest'].includes(role));
+            assert.equal(chestRoles.length,3);assert.equal(chestRoles.at(-1),'chest');
+            assert.deepEqual(active(base.A).flatMap(b=>b.exercises.map(ex=>ex.slotId)).filter(role=>['overhead','triceps'].includes(role)),['overhead','triceps']);
         }
     }finally{Math.random=random;}
 });
@@ -53,25 +56,26 @@ test('salvar e duplicar preservam descanso, opcionais e lados; retiram séries e
     source[0].exercises[0].setsData=[{checked:true,kg:12,reps:10}];
     const saved=routineForTemplate(source,{validatePairs:true});
     assert.equal(saved[0].restSeconds,120);assert.equal(saved[0].id,source[0].id);assert.equal(saved[0].exercises[0].setsData,undefined);
-    assert.equal(saved.at(-1).exercises[0].sideMode,'alternating');
-    assert.equal(saved.at(-1).exercises[0].slotId,'side');
+    const sideBlock=saved.find(b=>b.exercises.some(e=>e.slotId==='side'));
+    assert.equal(sideBlock.exercises[0].sideMode,'alternating');
+    assert.equal(sideBlock.exercises[0].slotId,'side');
     assert.throws(()=>normalizeRoutine([{...source[0],restSeconds:undefined}]),/descanso/);
     assert.throws(()=>normalizeRoutine([{...source[0],exercises:[{...source[0].exercises[0],target:''}]}]),/meta/);
     assert.throws(()=>routineForTemplate([{...source[0],modelVersion:99}]),/versão/);
 });
 test('opcionais não contam como cobertura disponível nem impedem concluir principal',()=>{
-    const routine=createModelDay('abc_tradicional','A',catalogue,gym),optional=routine.at(-1);
+    const routine=createModelDay('abc_tradicional','C',catalogue,{...gym,durationTier:'60m'}),optional=routine.find(b=>b.optional);
     assert.equal(optional.optional,true);assert.equal(optional.enabled,false);
     for(const block of active(routine))for(const ex of block.exercises)ex.setsData=Array.from({length:ex.sets},()=>({...newExerciseSet(ex),checked:true}));
-    const before=completedSets(routine).length;assert.equal(before,13);assert.equal(principalComplete(routine),true);
-    assert.equal(analyzeCoverage(routine,catalogue,gym)[0].positions,6);
+    const before=completedSets(routine).length;assert.equal(before,16);assert.equal(principalComplete(routine),true);
+    assert.equal(analyzeCoverage(routine,catalogue,gym)[0].positions,7);
     assert.equal(reviewRoutine(routine,catalogue,{...gym,blacklist:[optional.exercises[0].name]}).length,0);
     optional.enabled=true;
     assert.equal(principalComplete(routine),true);assert.equal(completedSets(routine).length,before);
     assert.ok(reviewRoutine(routine,catalogue,{...gym,blacklist:[optional.exercises[0].name]}).length);
 });
 test('prancha lateral registra cada lado separadamente sem inventar duração ou repetições',()=>{
-    const routine=createModelDay('abc_tradicional','B',catalogue,gym),ex=routine.at(-1).exercises[0];
+    const routine=createModelDay('abc_tradicional','B',catalogue,gym),ex=routine.find(b=>b.exercises.some(e=>e.slotId==='side')).exercises[0];
     assert.equal(ex.sets,4);
     ex.setsData=[{measurementType:'duration',checked:true,durationSecs:21},{measurementType:'duration',checked:true,durationSecs:27}];
     const records=completedSets(routine);assert.deepEqual(records.map(s=>s.durationSecs),[21,27]);
@@ -79,9 +83,9 @@ test('prancha lateral registra cada lado separadamente sem inventar duração ou
     assert.ok(records.every(s=>s.reps===0));
 });
 test('pares novos exigem voltas iguais; legado manual continua livre',()=>{
-    const blocks=createModelDay('abc_sinergista','A',catalogue,gym);blocks[0].exercises[0].sets++;
+    const blocks=createModelDay('abc_sinergista','A',catalogue,gym),pairBlock=blocks.find(b=>b.type==='superset');pairBlock.exercises[0].sets++;
     assert.ok(reviewRoutine(blocks,catalogue,gym).some(i=>i.code==='pair-rounds'));
-    const legacy=[{title:'Manual',type:'superset',exercises:blocks[0].exercises}];
+    const legacy=[{title:'Manual',type:'superset',exercises:pairBlock.exercises}];
     assert.equal(reviewRoutine(legacy,catalogue,gym).length,0);
 });
 test('sequência usa registros salvos do mesmo plano incluindo parciais; revisão não depende de frequência',()=>{

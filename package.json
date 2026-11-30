@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "android:prepare": "node scripts/android-prepare.cjs --mode=demo",
+    "android:prepare:demo": "node scripts/android-prepare.cjs --mode=demo",
+    "android:prepare:prod": "node scripts/android-prepare.cjs --mode=prod",
+    "android:open": "cap open android",
     "dev": "node scripts/dev.cjs",
     "build": "node scripts/build.cjs",
     "check": "node scripts/check.cjs",
@@ -29,15 +33,24 @@
     "build:icons": "node scripts/build-icons.cjs",
     "test:appearance": "node tests/appearance-browser.cjs",
     "test:models": "node tests/workout-models-browser.cjs",
+    "test:rotation": "node tests/model-rotation-browser.cjs",
     "test:tracking": "node tests/training-tracking-browser.cjs",
     "test:models:emulated": "node scripts/verify-models-emulated.cjs"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/share": "^8.0.3",
+    "@capgo/capacitor-social-login": "^8.7.13",
     "chart.js": "^4.5.1",
     "firebase": "^13.0.0",
     "html2canvas": "^1.4.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^6.0.0",
     "eslint": "^10.12.0",

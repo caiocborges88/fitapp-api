@@ -1,5 +1,5 @@
 import {availableInEnvironment,findMovement,movementExcluded} from './environment.js';
-import {blockEnabled} from './domain.js';
+import {SUPPORTED_MODEL_VERSIONS,blockEnabled} from './domain.js';
 import {validExecution,missingExecutionResources} from './execution-contract.js';
 
 // Inspect the actual session, without regenerating a saved or manually edited plan.
@@ -11,7 +11,7 @@ export function reviewRoutine(routine,catalogue,options={}){
         if(!blockEnabled(block))continue;
         const exercises=block.exercises||[];
         if(block.restSeconds!=null&&(!Number.isInteger(block.restSeconds)||block.restSeconds<15||block.restSeconds>600))add('rest','Informe um descanso de bloco entre 15 e 600 segundos.',bi);
-        if(block.modelVersion!=null&&![1,2].includes(block.modelVersion))add('model-version','Esta versão de modelo precisa de uma versão mais recente do aplicativo.',bi);
+        if(block.modelVersion!=null&&!SUPPORTED_MODEL_VERSIONS.includes(block.modelVersion))add('model-version','Esta versão de modelo precisa de uma versão mais recente do aplicativo.',bi);
         if(!exercises.length)add('empty-block','Remova ou preencha o bloco vazio.',bi);
         if(block.type==='superset'){
             if(exercises.length!==2)add('pair-size','Cada par precisa de exatamente dois exercícios.',bi);

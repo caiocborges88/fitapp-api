@@ -27,9 +27,9 @@ const fake=require('./fixtures/firebase.cjs');
         await page.click('#saveAndTrainButton');
         await page.waitForFunction(async()=>(await import('/js/state.js')).state.isWorkoutActive);
         const plan=await page.evaluate(()=>JSON.parse(FitStore.get('fitapp_campaign_data')));
-        assert.equal(plan.method,'abc_tradicional');assert.equal(plan.schemaVersion,3);assert.equal(plan.level,'padrao');
+        assert.equal(plan.method,'abc_tradicional');assert.equal(plan.schemaVersion,4);assert.equal(plan.modelVersion,4);assert.equal(plan.level,'padrao');
         assert.equal(plan.workouts.A[0].restSeconds,120);
-        assert.equal(await page.locator('.chk-set').count(),13);
+        assert.equal(await page.locator('.chk-set').count(),19);
         const original=JSON.stringify(plan.workouts.A);
         await page.locator('.rp-val').first().fill('10');await page.locator('.chk-set').first().check();
         assert.equal(await page.evaluate(async()=>(await import('/js/state.js')).state.currentRestTime),120);
@@ -94,20 +94,18 @@ const fake=require('./fixtures/firebase.cjs');
 
         await page.evaluate(()=>{FitApp.openForgeModal();document.getElementById('forgeMethod').value='abc_tradicional';FitApp.generateForgedWorkout();});
         await page.click('#saveAndTrainButton');
-        await page.locator('#exerciseList .model-optionals>summary').click();await page.locator('#exerciseList .model-optionals input').check();
-        assert.equal(await page.locator('.chk-set').count(),15);
-        await page.locator('#exerciseList .model-optionals>summary').click();await page.locator('#exerciseList .model-optionals input').uncheck();assert.equal(await page.locator('.chk-set').count(),13);
-        await page.locator('#exerciseList .model-optionals>summary').click();await page.locator('#exerciseList .model-optionals input').check();
+        assert.equal(await page.locator('.chk-set').count(),19);
+        assert.equal(await page.locator('#exerciseList .model-optionals').count(),0);
         await page.evaluate(async()=>{
             const {state}=await import('/js/state.js');
             for(const block of state.currentRoutine.filter(b=>!b.optional))for(const ex of block.exercises)ex.setsData=Array.from({length:ex.sets},()=>({kg:'',reps:'10',measurementType:'reps',checked:true}));
             FitApp.renderCurrentRoutine();FitApp.saveWorkoutState();
         });
-        assert.equal(await page.locator('#btnFinishAction').textContent(),'Concluir parte principal');
+        assert.equal(await page.locator('#btnFinishAction').textContent(),'Concluir treino');
         await page.click('#btnFinishAction');await page.waitForFunction(()=>document.getElementById('sessionSummary').open);
         assert.equal(await page.evaluate(()=>JSON.parse(FitStore.get('fitapp_week_log')).at(-1).complete),true);
         await page.evaluate(()=>document.getElementById('sessionSummary').close());
-        checks.push('complemento pode ser ativado na sessão e não impede conclusão da parte principal');
+        checks.push('três posições de peito e duas de tríceps são principais no treino A e permitem conclusão');
 
         await page.evaluate(()=>{const plan=JSON.parse(FitStore.get('fitapp_campaign_data'));plan.startDate='2026-01-01T12:00:00Z';FitStore.set('fitapp_campaign_data',JSON.stringify(plan));});
         await page.click('#nav-treino');await page.waitForFunction(()=>document.querySelector('.model-review-reminder'));

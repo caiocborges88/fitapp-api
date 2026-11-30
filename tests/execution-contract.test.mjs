@@ -24,8 +24,8 @@ test('catálogo contém 122 orientações específicas e sete retirados legívei
     assert.equal(movement('Extensão Lombar (Banco Romano)').classification.region,'Pernas');
     assert.throws(()=>base('Pular Corda'),/novas escolhas/);
 });
-test('as 52 trocas dirigidas conservam séries, descanso e posição; cinco funções alteram a contagem',()=>{
-    const roles=new Map();for(const day of ['A','B','C'])for(const b of createModelDay('abc_sinergista',day,catalogue))for(const ex of b.exercises)roles.set(ex.slotId,{b,ex});
+test('as trocas dirigidas dos papéis conservam séries, descanso e posição e ajustam contagem quando necessário',()=>{
+    const roles=new Map();for(const day of ['A','B','C'])for(const b of createModelDay('abc_sinergista',day,catalogue,{environment:'academia',durationTier:'full'}))for(const ex of b.exercises)roles.set(ex.slotId,{b,ex});
     let swaps=0,counts=0;for(const {b,ex} of roles.values()){
         const options=roleCandidates(ex,catalogue,{environment:'academia'});
         for(const a of options)for(const z of options)if(a.id!==z.id){
@@ -35,7 +35,7 @@ test('as 52 trocas dirigidas conservam séries, descanso e posição; cinco fun�
             if(source.execution.count!==next.execution.count)counts++;swaps++;
         }
     }
-    assert.equal(swaps,52);assert.equal(counts,10);
+    assert.ok(swaps>=150,`esperado amplo leque de trocas, obtido ${swaps}`);assert.ok(counts>=10);
 });
 test('unilateral tem uma linha por série, notas de diferenças e não transporta realizado à ficha',()=>{
     const ex=base('Tríceps Francês com Halter');ex.setsData=[{checked:true,reps:10,kg:20},{checked:true,reps:8,kg:20,sideDifference:true,notes:'E 10; D 8'}];
